@@ -644,7 +644,8 @@ int sns_qmi_decode_resp(const uint8_t *pkt, size_t len, uint16_t *txn_id,
     if (sns_result) *sns_result = 0;
     if (client_id) *client_id = 0;
 
-    for (size_t at = 7; at + 3 <= 7u + body_len;) {
+    for (size_t at = 7; at < 7u + body_len;) {
+        if (7u + body_len - at < 3u) return SSC_E_MALFORMED;
         uint8_t tag = pkt[at];
         uint16_t tlen = rd_le16(pkt + at + 1);
         at += 3;
@@ -676,7 +677,8 @@ int sns_qmi_decode_ind(const uint8_t *pkt, size_t len, uint16_t *msg_id,
     *pb_out = 0;
     *pb_len = 0;
 
-    for (size_t at = 7; at + 3 <= 7u + body_len;) {
+    for (size_t at = 7; at < 7u + body_len;) {
+        if (7u + body_len - at < 3u) return SSC_E_MALFORMED;
         uint8_t tag = pkt[at];
         uint16_t tlen = rd_le16(pkt + at + 1);
         at += 3;

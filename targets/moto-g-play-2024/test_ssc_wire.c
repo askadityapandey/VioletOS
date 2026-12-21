@@ -192,11 +192,54 @@ static void test_rejected_reports_preserve_accel_state(void)
     }
 }
 
+static void test_qmi_rejects_incomplete_tlv_headers(void)
+{
+    /* A successful response and a report with client ID 1 and a two-byte payload. */
+    const uint8_t response[] = {
+        0x02, 1, 0, 0x20, 0, 7, 0,
+        0x02, 4, 0, 0, 0, 0, 0,
+    };
+    const uint8_t report[] = {
+        0x04, 0, 0, 0x21, 0, 18, 0,
+        0x01, 8, 0, 1, 0, 0, 0, 0, 0, 0, 0,
+        0x02, 4, 0, 2, 0, 0x08, 0x01,
+    };
+    const int expected[] = {SSC_OK, SSC_E_MALFORMED, SSC_E_MALFORMED, SSC_OK};
+
+    for (size_t trailing = 0; trailing <= 3; ++trailing) {
+        uint8_t resp[sizeof(response) + 3], ind[sizeof(report) + 3];
+        memcpy(resp, response, sizeof(response));
+        memcpy(ind, report, sizeof(report));
+        /* Unknown tag with zero length: valid only when all three header bytes arrive. */
+        resp[sizeof(response)] = ind[sizeof(report)] = 0x7f;
+        resp[sizeof(response) + 1] = ind[sizeof(report) + 1] = 0;
+        resp[sizeof(response) + 2] = ind[sizeof(report) + 2] = 0;
+        resp[5] = (uint8_t)(7 + trailing);
+        ind[5] = (uint8_t)(18 + trailing);
+
+        uint16_t txn = 0, error = 9, mid = 0;
+        uint32_t result = 9;
+        uint64_t cid = 0;
+        const uint8_t *payload = NULL;
+        size_t payload_len = 0;
+        assert(sns_qmi_decode_resp(resp, sizeof(response) + trailing, &txn, &error,
+                                   &result, &cid) == expected[trailing]);
+        assert(sns_qmi_decode_ind(ind, sizeof(report) + trailing, &mid, &cid,
+                                  &payload, &payload_len) == expected[trailing]);
+        if (expected[trailing] == SSC_OK) {
+            assert(txn == 1 && error == 0 && result == 0);
+            assert(mid == SNS_QMI_MSG_REPORT && cid == 1 && payload_len == 2);
+            assert(payload[0] == 0x08 && payload[1] == 0x01);
+        }
+    }
+}
+
 int main(void)
 {
     test_suid_roundtrip();
     test_stream_req_and_accel_decode();
     test_rejected_reports_preserve_accel_state();
+    test_qmi_rejects_incomplete_tlv_headers();
     printf("ssc_wire: ok\n");
     return 0;
 }
