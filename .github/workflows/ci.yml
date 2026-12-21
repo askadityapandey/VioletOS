@@ -63,7 +63,7 @@ jobs:
   mac:
     name: QEMU tests
     if: github.event_name != 'push' || github.ref == 'refs/heads/main' || github.repository != 'Immortal-Protocols/VioletOS'
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 15
     env:
       # The QEMU test needs Home and Settings; leave out
